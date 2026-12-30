@@ -46,19 +46,36 @@ const english={
  '全モデルで「時刻 0」または「計算済み」を選べます。「計算済み」は標準パラメータの保存時点に戻ります。再生ボタン左の矢印で、現在の設定のまま時刻 0 から再計算できます。1× は毎秒60ステップを目標とし、端末の処理速度によって変わります。':'All models can start at time zero or from a snapshot saved with the preset defaults. The arrow to the left of Play restarts at time zero with your current parameters. At 1× the target is 60 steps per second, subject to device speed.',
  '色は選択中の成分の値を表します。凡例の範囲外は端の色で表示し、球の立体感を出すため陰影を加えています。':'Color shows the selected field. Values outside the legend range use the nearest endpoint color. Shading conveys the shape of the sphere.'
 }
-const ja=typeof navigator!=='undefined'&&browserLanguage(navigator.language)==='ja'
+function preferredLanguage(){
+ try{
+  const saved=localStorage.getItem('sphere-rd.language')
+  if(saved==='ja'||saved==='en')return saved
+ }catch{}
+ return browserLanguage(typeof navigator==='undefined'?'en':navigator.language)
+}
+let ja=typeof document!=='undefined'&&preferredLanguage()==='ja'
 function tr(key){return ja?key:english[key]??key}
-if(typeof document!=='undefined'){
+const labels=[]
+function translatePage(){
  document.documentElement.lang=ja?'ja':'en'
- if(!ja){
-  const nodes=document.createTreeWalker(document.documentElement,NodeFilter.SHOW_TEXT)
-  while(nodes.nextNode()){
-   const n=nodes.currentNode
-   if(english[n.data])n.data=english[n.data]
-  }
-  for(const el of document.querySelectorAll('[title],[aria-label]')){
-   for(const key of ['title','aria-label'])if(el.hasAttribute(key))el.setAttribute(key,tr(el.getAttribute(key)))
+ for(const update of labels)update()
+ const button=document.getElementById('language')
+ button.textContent=ja?'EN':'日本語'
+ button.lang=ja?'en':'ja'
+ button.title=button.ariaLabel=ja?'Switch to English':'日本語に切り替える'
+}
+if(typeof document!=='undefined'){
+ const nodes=document.createTreeWalker(document.documentElement,NodeFilter.SHOW_TEXT)
+ while(nodes.nextNode()){
+  const node=nodes.currentNode,key=node.data
+  if(english[key])labels.push(()=>{node.data=tr(key)})
+ }
+ for(const el of document.querySelectorAll('[title],[aria-label]')){
+  for(const attr of ['title','aria-label']){
+   const key=el.getAttribute(attr)
+   if(english[key])labels.push(()=>el.setAttribute(attr,tr(key)))
   }
  }
+ translatePage()
 }
 if(typeof module!=='undefined')module.exports={browserLanguage,english}

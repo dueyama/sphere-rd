@@ -86,3 +86,16 @@ dialog li+li{margin-top:6px}
 #examples strong{display:block;color:var(--mint);font-size:15px;margin-top:5px}
 #tau{margin-bottom:10px;background:#43526a}
 @media(max-width:440px){dialog{padding:15px}#examples figure{font-size:10px}}
+#github{display:inline-flex;align-items:center;gap:4px;font-size:13px;text-decoration:none;color:#c2cad7;height:36px;padding:0 5px}
+#github svg{width:14px;height:14px}
+#github:hover{color:var(--mint)}
+#language{color:var(--mint);padding:0 10px;min-width:54px;font-weight:600}
+@media(max-width:900px){.subtitle{display:none}}
+@media(max-width:570px){
+ header{gap:4px;padding:0 9px}
+ header button span{display:none}
+ #github{font-size:12px;padding:0 3px;gap:1px}
+ #language{min-width:40px;padding:0 5px}
+ #info,#save{padding:0;width:31px}
+}
+@media(max-width:350px){.logo,#github svg{display:none}}

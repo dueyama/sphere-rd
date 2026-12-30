@@ -1,6 +1,6 @@
 # Sphere Lab · sphere-rd
 
-An interactive simulator for reaction–diffusion systems and oscillating fields on a sphere. A spherical harmonic solver runs in the browser using WebGL 2 or a JavaScript CPU fallback. The interface uses Japanese when the browser's preferred language is Japanese and English otherwise.
+An interactive simulator for reaction–diffusion systems and oscillating fields on a sphere. A spherical harmonic solver runs in the browser using WebGL 2 or a JavaScript CPU fallback. The interface uses Japanese when the browser's preferred language is Japanese and English otherwise. Use the header language button to switch at any time. The browser remembers your choice when local storage is available.
 
 ## Run locally
 
@@ -102,3 +102,7 @@ Run `node test.cjs && node build.cjs` to copy the browser files into `dist/`. Ve
 ## 日本語
 
 球面上で4種類のモデルを計算するシミュレーターです。ブラウザの優先言語が日本語なら日本語で表示します。「時刻 0」で初期状態から、「計算済み」で保存した途中の状態から観察できます。Brusselator の「スパイラル（乱数）」と「スパイラル（両極）」は同じパラメータで初期条件だけが異なります。自動回転をオフにすると球を固定して波の動きを観察できます。
+
+## License
+
+[MIT License](LICENSE) · Copyright © 2026 dueyama

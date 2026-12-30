@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id)
 const icons={info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>',reset:'<path d="M3 4v6h6M4 9a8.5 8.5 0 1 1 0 7"/>',focus:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="3"/>',rotate:'<path d="M18 8a10 5 0 1 0 3 6m-7-9 4 3-4 3"/>',step:'<path d="M5 5v14l10-7zM19 5v14"/>',pause:'<path stroke-width="4" d="M8 6v12m8-12v12"/>',play:'<path fill="currentColor" d="M6 4v16l13-8z"/>'}
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[k]+'</svg>'
-document.querySelectorAll('[data-icon]').forEach(b=>b.innerHTML=icon(b.dataset.icon)+b.innerHTML)
+document.querySelectorAll('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon)))
 const base=new Sphere()
 const requestedDegree=Number(new URLSearchParams(location.search).get('degree'))
 const degree=[84,128,168].includes(requestedDegree)?requestedDegree:Number($('degree').value)
@@ -131,7 +131,7 @@ function legend(){
 }
 const gradient=i=>'linear-gradient(90deg,'+palettes[i].join(',')+')'
 palettes.forEach((_,i)=>{
- let b=document.createElement('button');b.title=tr(['海と光','夕焼け','青藍','藤色'][i]);b.ariaLabel=b.title;b.style.background=gradient(i);b.classList.toggle('active',!i)
+ let b=document.createElement('button');b.dataset.label=['海と光','夕焼け','青藍','藤色'][i];b.title=tr(b.dataset.label);b.ariaLabel=b.title;b.style.background=gradient(i);b.classList.toggle('active',!i)
  b.onclick=()=>{palette=i;lut=colors(i);legend();Array.from($('colors').children).forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.choice canvas').forEach(c=>thumbnail(c,+c.dataset.id))}
  $('colors').append(b)
 })
@@ -163,7 +163,7 @@ function reset(fromZero){
  gpu?.upload(mesh);dirty=true;stats();countCores()
 }
 function polarView(){return [1,0,0,0,0,-1,0,1,0]}
-const explanations=ja?[
+const explanations=()=>ja?[
  'V が U を消費して増える反応です。供給率 F と除去率 k で斑点や枝の成長が変わります。',
  'U と V が互いに変換される反応です。斑点や縞、回転する波を比較できます。',
  'U が2個と V が1個から U が3個になる反応です。供給量 a、b と拡散の違いで模様が変わります。',
@@ -179,7 +179,13 @@ function choose(id){
  index=id;p={...presets[id]};$('model').selectedIndex=p.model
  if(p.model!==previous)channel=p.model===3?2:1
  $('random').hidden=!!p.spiral
- $('about').textContent=explanations[p.model]+(slugs[id]==='bands'?
+ renderChoices(id,true)
+ if(p.spiral){view=polarView();remap=true}
+ if(startZero[p.model])controls()
+ legend();begin(startZero[p.model])
+}
+function renderChoices(id,selected){
+ $('about').textContent=explanations()[p.model]+(slugs[id]==='bands'?
   (ja?' 初めは点が混じります。「計算済み」では1万ステップ後の長い縞を観察できます。':' Early spots can merge into bands. Choose Snapshot to see the stripes after 10,000 steps.'):'')
  showOrigin(p.model)
  document.querySelector('h1').textContent=p.name
@@ -188,13 +194,19 @@ function choose(id){
    const q=presets[i]
    if(q.model!==p.model)continue
    let b=document.createElement('button')
-   b.className='choice'+(i===id?' selected':'')
+   b.className='choice'+(selected&&i===id?' selected':'')
    b.innerHTML='<canvas width="64" height="64" data-id="'+i+'"></canvas><span>'+tr(q.label)+'<span class="values">'+(p.model===3?'c₁ ':p.model?'a ':'F ')+fixed(q.a)+'   '+(p.model===3?'c₃ ':p.model?'b ':'k ')+fixed(q.b)+'</span></span>'
    b.onclick=()=>choose(i);$('choices').append(b);thumbnail(b.firstChild,i)
  }
- if(p.spiral){view=polarView();remap=true}
- if(startZero[p.model])controls()
- legend();begin(startZero[p.model])
+}
+$('language').onclick=()=>{
+ ja=!ja
+ try{localStorage.setItem('sphere-rd.language',ja?'ja':'en')}catch{}
+ translatePage()
+ renderChoices(index,!!document.querySelector('.choice.selected'))
+ controls();gridInfo();legend();setPlaying(playing);setSpin(spin);countCores()
+ for(const b of $('colors').children)b.title=b.ariaLabel=tr(b.dataset.label)
+ if(!$('error').hidden)$('error').textContent=tr($('error').dataset.message)
 }
 function begin(zero){
  if(!zero){restoreDefaults()}
@@ -316,7 +328,7 @@ function advance(n){
    dirty=true;steps+=n;stats()
  }catch(e){fail(e)}
 }
-function fail(e){setPlaying(false);steps=rate=0;stats();$('error').textContent=tr(e.message);$('error').hidden=false;dirty=false}
+function fail(e){setPlaying(false);steps=rate=0;stats();$('error').dataset.message=e.message;$('error').textContent=tr(e.message);$('error').hidden=false;dirty=false}
 let batch=12
 function frame(t){
  let elapsed=Math.max(0,Math.min(100,t-last));last=t
