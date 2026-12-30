@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sphere Lab ｜ 球面反応拡散シミュレーター</title>
+<link rel="stylesheet" href="style.css">
+<header>
+<svg class="logo" viewBox="0 0 40 40"><g transform="rotate(-32 20 20)" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="20" cy="20" r="17"/><ellipse cx="20" cy="20" rx="8" ry="17"/><ellipse cx="20" cy="20" rx="17" ry="7"/><path d="M3 20h34"/></g></svg>
+<strong>Sphere Lab</strong><span class="subtitle">球面反応拡散シミュレーター</span>
+<button id="info" data-icon="info">計算方法</button><button id="save" data-icon="download">PNG 保存</button>
+</header>
+<main>
+<section id="stage">
+<div class="heading"><div id="status"><i></i><span>計算中</span></div><h1>Gray–Scott</h1><div id="time"></div></div>
+<div id="view"><canvas id="globe" aria-label="球面の濃度分布。ドラッグまたは矢印キーで回転" tabindex="0"></canvas></div>
+<div class="legend"><b id="fieldname"></b><div id="scale"></div><div class="ends"><span id="lo"></span><span id="hi"></span></div></div>
+<div class="viewopts"><button id="spin" data-icon="rotate" aria-pressed="false">自動回転</button><button id="home" data-icon="focus" title="視点を戻す" aria-label="視点を戻す"></button></div>
+<div class="hint">ドラッグで向きを変更　·　自動回転 OFF で視点を固定</div>
+<div class="transport"><button id="restart" data-icon="reset" title="初期条件から再計算" aria-label="初期条件から再計算"></button><button id="play" aria-label="一時停止"></button><button id="step" data-icon="step" title="1ステップ進める" aria-label="1ステップ進める"></button><div class="line"></div><select id="speed" aria-label="計算速度"><option>0.25×</option><option selected>1×</option><option>2×</option><option>4×</option></select></div>
+<div id="error" hidden></div>
+</section>
+<aside>
+<h2>反応モデル</h2>
+<select id="model" aria-label="反応モデル"><option>Gray–Scott</option><option>Brusselator</option><option>Schnakenberg</option><option>CGL</option></select>
+<div id="start" class="row">開始時点<div class="seg"><button id="zero">時刻 0</button><button id="ready">計算済み</button></div></div>
+<button id="random" hidden>乱数を変えて再計算</button>
+<h2>プリセット</h2><div id="choices"></div>
+<div class="group"><h2>パラメータ<button id="defaults" data-icon="reset">標準値に戻す</button></h2><div id="params"></div>
+<details><summary>拡散係数と球の半径</summary><div id="extra"></div></details></div>
+<div class="group"><h2>表示設定</h2>
+<div class="row">表示成分<div class="seg"><button id="phase" hidden>位相</button><button id="amp" hidden>振幅</button><button id="u">U</button><button id="v" class="active">V</button></div></div>
+<div class="row">配色<div id="colors"></div></div>
+</div>
+</aside>
+</main>
+<dialog><button id="close" aria-label="閉じる">×</button><h1>計算方法</h1>
+<p>半径 R の球面で、2成分 U、V の反応と拡散を計算します。CGL では A = U + iV とします。</p>
+<pre id="formula"></pre>
+<p>反応項を格子上で陽的オイラー法で進め、球面調和関数に展開します。各次数 ℓ の係数に exp(−D ℓ(ℓ+1) Δt / R²) を掛けて拡散を解き、格子に戻します。CGL ではこの式の D を D(1+i c₁) に置き換えます。</p>
+<p>緯度方向はガウス・ルジャンドル求積の128点、経度方向は等間隔の256点です。最大次数は84です。時間分割と打ち切りに伴う誤差があり、微小な負値が出る場合があります。</p>
+<p id="data"></p>
+<p>Gray–Scott と CGL は「開始時点」を選べます。再生ボタン左の矢印で、現在の設定のまま時刻 0 から再計算できます。1× は毎秒60ステップを目標とし、端末の処理速度によって変わります。</p>
+<p>色は選択中の成分の値を表します。凡例の範囲外は端の色で表示し、球の立体感を出すため陰影を加えています。</p>
+</dialog>
+<script src="solver.js"></script><script src="presets.js"></script><script src="states.js"></script><script src="rotation.js"></script><script src="render.js"></script><script src="gpu.js"></script><script src="app.js"></script>
+</html>

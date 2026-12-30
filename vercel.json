@@ -1,0 +1,5 @@
+{
+  "buildCommand": "node test.cjs && node build.cjs",
+  "outputDirectory": "dist",
+  "framework": null
+}
