@@ -1,0 +1,85 @@
+<!doctype html><meta charset="utf-8"><title>Sphere Lab benchmark</title>
+<pre id="log">WebGL2 · CGL · solver only</pre>
+<script src="solver.js"></script><script src="presets.js"></script><script src="gpu.js"></script>
+<script src="render.js"></script><script src="states.js"></script>
+<script>
+const print=s=>document.querySelector('#log').textContent+='\n'+s
+async function measure(){
+ for(const degree of [168,84,128]){
+ const mesh=new Sphere(degree===84?128:256,degree),gpu=new GPUModel(mesh),p=presets[10]
+ print('L='+degree)
+ mesh.configure(p);mesh.seed();gpu.upload(mesh)
+ gpu.run(16,p);gpu.read(mesh)
+ const times=[]
+ for(let j=0;j<5;j++){
+  const start=performance.now()
+  gpu.run(32,p)
+  gpu.read(mesh)
+  const speed=32000/(performance.now()-start)
+  times.push(speed);print(speed.toFixed(1)+' step/s')
+  await new Promise(r=>setTimeout(r,25))
+ }
+ print('median '+times.sort((a,b)=>a-b)[2].toFixed(1)+' step/s')
+ let error=0
+ for(const id of [0,5,6,10]){
+  const params=id===10?{...presets[id],a:.45}:presets[id]
+  mesh.configure(params);mesh.seed();gpu.upload(mesh)
+  gpu.run(2,params);mesh.step();mesh.step()
+  const u=mesh.u.slice(),v=mesh.v.slice()
+  gpu.read(mesh)
+  for(let i=0;i<u.length;i++)error=Math.max(error,Math.abs(mesh.u[i]-u[i]),Math.abs(mesh.v[i]-v[i]))
+ }
+ print('4 models · max error '+error.toExponential(3))
+ if(!(error<1e-4))throw Error('GPU consistency check failed')
+ if(location.search.includes('check'))await checkPresets(mesh,gpu)
+ gpu.g.getExtension('WEBGL_lose_context')?.loseContext()
+ }
+}
+async function checkPresets(mesh,gpu){
+ const base=new Sphere(),canvas=document.createElement('canvas')
+ canvas.width=canvas.height=192
+ const ctx=canvas.getContext('2d'),view=[1,0,0,0,1,0,0,0,1],lut=colors(0)
+ let checks=0
+ for(const [id,p] of presets.entries()){
+  mesh.configure(p)
+  for(const snapshot of [false,true]){
+   if(snapshot){
+    [base.u,base.v]=states[id].map(decode)
+    base.transferTo(mesh)
+   }else mesh.seed()
+   gpu.upload(mesh)
+   gpu.run(12,p);gpu.read(mesh)
+   const u=mesh.u.slice(),v=mesh.v.slice()
+   for(const h of [0,.06]){
+    gpu.draw(ctx,lut,view,p.model===3?2:1,-1,1,h)
+    if(ctx.getImageData(96,96,1,1).data[3]!==255||gpu.g.getError())throw Error('render '+id)
+   }
+   gpu.read(mesh)
+   if(!mesh.u.every((x,i)=>Number.isFinite(x+mesh.v[i])&&x===u[i]&&mesh.v[i]===v[i]))throw Error('field '+id)
+   checks++
+  }
+  await new Promise(r=>requestAnimationFrame(r))
+ }
+ print(checks+' starts · finite fields, unchanged by rendering')
+}
+async function checkRuns(){
+ const mesh=new Sphere(256,128),gpu=new GPUModel(mesh)
+ print('128 · time zero to preset step count · seed 123')
+ for(const [id,p] of presets.entries()){
+  mesh.configure(p);mesh.seed();gpu.upload(mesh)
+  for(let k=0;k<p.steps;k+=96){
+   gpu.run(Math.min(96,p.steps-k),p);gpu.sync()
+   await new Promise(r=>setTimeout(r,0))
+  }
+  gpu.read(mesh)
+  const bounds=f=>{
+   let lo=Infinity,hi=-Infinity
+   for(const x of f){lo=Math.min(x,lo);hi=Math.max(x,hi)}
+   return [lo,hi].map(x=>x.toFixed(4)).join('…')
+  }
+  print(id+' '+p.label+' '+p.steps+' '+bounds(mesh.u)+' / '+bounds(mesh.v))
+ }
+ print('Done')
+}
+(location.search.includes('long')?checkRuns():measure()).catch(e=>print(e.message))
+</script>

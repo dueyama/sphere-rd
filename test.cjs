@@ -31,3 +31,72 @@ for(const omega of [0,cgl.omega]){
  assert(Math.abs(phase-(omega*cgl.dt-Math.atan(cgl.b*cgl.dt)))<1e-10)
  console.log('CGL omega',omega,'phase change',phase)
 }
+const {browserLanguage,english}=require('./language')
+for(const [locale,expected] of [['ja','ja'],['ja-JP','ja'],['en-US','en'],['fr-FR','en'],['zh-CN','en']])assert.equal(browserLanguage(locale),expected)
+for(const p of presets)assert(english[p.label],p.label)
+const html=require('node:fs').readFileSync('index.html','utf8')
+for(const [,key] of html.matchAll(/(?:>|title="|aria-label=")([^<>"\n]*[ぁ-龥][^<>"\n]*)(?=<|")/g))assert(english[key],key)
+const waveCount=require('./wave-count.js')
+for(const [flag,expected] of [['spiral',[1,1]],['randomWave',[16,16]]]){
+ const id=presets.findIndex(p=>p[flag])
+ mesh.configure(presets[id])
+ ;[mesh.u,mesh.v]=states[id].map(([lo,hi,data])=>Float64Array.from(new Uint16Array(Buffer.from(data,'base64').buffer),x=>lo+(hi-lo)*x/65535))
+ assert.deepEqual(waveCount(mesh),expected)
+}
+const origins=require('./origins')
+assert.equal(origins.length,4)
+for(const entry of origins){
+ assert(entry.ja&&entry.en&&entry.papers.length)
+ for(const [author,title,doi] of entry.papers)assert(author&&title&&/^10\.\d+\//.test(doi))
+}
+for(const [id,expected] of [[10,[26,26]],[11,[60,60]]]){
+ mesh.configure(presets[id])
+ ;[mesh.u,mesh.v]=states[id].map(([lo,hi,data])=>Float64Array.from(new Uint16Array(Buffer.from(data,'base64').buffer),x=>lo+(hi-lo)*x/65535))
+ assert.deepEqual(waveCount(mesh),expected)
+}
+// Both halves of the stripe snapshot should have an extended connected region.
+// Use the midpoint of the saved V range as a reproducible image threshold.
+const bands=presets.findIndex(q=>q.model===2&&q.dv===6.4)
+const bandV=new Uint16Array(Buffer.from(states[bands][1][2],'base64').buffer)
+const visited=new Uint8Array(n*w),largest=[0,0]
+for(let i=0;i<bandV.length;i++){
+ if(visited[i])continue
+ const side=+(bandV[i]>32767),stack=[i]
+ let area=0
+ while(stack.length){
+  const j=stack.pop()
+  if(j<0||j>=bandV.length||visited[j]||+(bandV[j]>32767)!==side)continue
+  visited[j]=1
+  area+=mesh.weights[Math.floor(j/w)]/(2*w)
+  stack.push(j-w,j+w,j%w?j-1:j+w-1,j%w===w-1?j-w+1:j+1)
+ }
+ largest[side]=Math.max(largest[side],area)
+}
+console.log('Schnakenberg connected fractions',largest)
+assert(largest.every(area=>area>.30))
+
+for(const degree of [128,168]){
+ const high=new S(256,degree)
+ high.configure(presets[0])
+ const mode=(s,l)=>s.u.map((_,i)=>(1-s.x[i/s.w|0]**2)**(l/2)*Math.sin(l*(i%s.w)*2*Math.PI/s.w))
+ const f=mode(high,degree)
+ high.diffuse(f,high.v,high.factors[0])
+ assert(high.v.every((v,i)=>Math.abs(v-f[i]*high.factors[0][degree])<1e-11))
+ mesh.u.set(mode(mesh,84));mesh.v.set(mesh.u.map((_,i)=>mesh.x[i/w|0]))
+ mesh.count=73
+ mesh.transferTo(high)
+ const expected=mode(high,84)
+ assert(high.u.every((v,i)=>Math.abs(v-expected[i])<1e-11))
+ assert(high.v.every((v,i)=>Math.abs(v-high.x[i/high.w|0])<1e-11))
+ high.u.set(f);high.transferTo(mesh)
+ assert(mesh.u.every(v=>Math.abs(v)<1e-11))
+ assert.equal(mesh.count,73)
+}
+
+const {harmonicExample}=require('./render')
+mesh.configure(presets[0])
+for(const l of [2,6,16]){
+ const field=harmonicExample(mesh,l,l/2)
+ mesh.diffuse(field,mesh.v,mesh.factors[0])
+ assert(mesh.v.every((x,i)=>Math.abs(x-field[i]*mesh.factors[0][l])<1e-11))
+}

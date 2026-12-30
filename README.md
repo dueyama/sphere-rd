@@ -1,30 +1,104 @@
 # Sphere Lab · sphere-rd
 
-球面調和関数と WebGL 2 を使って、球面上の反応拡散と複素振幅の時間発展を観察するブラウザアプリ。
+An interactive simulator for reaction–diffusion systems and oscillating fields on a sphere. A spherical harmonic solver runs in the browser using WebGL 2 or a JavaScript CPU fallback. The interface uses Japanese when the browser's preferred language is Japanese and English otherwise.
 
-index.html をブラウザで開くか、このディレクトリで `python3 -m http.server 8734 --bind 127.0.0.1` を実行し http://127.0.0.1:8734/ を開く。外部ライブラリやネット接続は不要。
+## Run locally
 
-- Gray–Scott と CGL は全プリセットで時刻 0 から開始。「計算済み」を選ぶと標準パラメータでの保存時点を読み込む。時刻 0 から観察するには再生の左にあるリセットを使う。再生中にスライダーを動かすと現在の濃度場のままパラメータが変わる。
-- 伸びる棒は F=0.058、k=0.064。14か所に少し長い種を置き、計算済みの表示は300ステップから開始。模様の名称は観察した形の目安で、初期条件や半径に依存する。
-- 自動回転は初期状態で ON。押している間は止まり、離すとドラッグ全体の方向へ約35秒で1周する。移動が4ピクセル未満なら以前の方向を維持。OFF にすると離した位置で止まる。切り替えは自動回転ボタンのみ。球にフォーカスして矢印キーで約3度ずつ微調整、ホイールで拡縮。表示成分と配色は設定欄下部。PNG 保存は球の部分のみ。
-- 球面調和展開は次数84まで、格子は128×256。Gauss–Legendre 求積と経度 Fourier 変換を使う。反応は陽的 Euler、拡散は各モードの指数減衰で、Lie 分割による一次精度。3次非線形項のエイリアシング、打ち切り誤差、負の微小値に注意。定量研究には格子と刻みの収束確認が必要。
-- WebGL 2 と EXT_color_buffer_float が使えるときは GPU 用の単精度シェーダを使う。起動時に4モデルを2ステップずつ CPU と比較し、最大絶対誤差が 1e-4 以上なら倍精度の CPU 版に戻る。長時間の軌道一致を保証する試験ではない。
-- Node.js で `node test.cjs` は単一モードの拡散テスト。`node prepare.cjs` は presets.js の順に初期状態を計算し、各成分を16ビットに量子化してアプリ用の states.js を再生成する。実行時は浮動小数点に戻す。
+Open `index.html` directly or run `python3 -m http.server 8734 --bind 127.0.0.1` in this directory and open [Sphere Lab](http://127.0.0.1:8734/). No package installation is required.
 
-## 回転波と不規則な変化
+All four models start at **Time 0** by default. **Snapshot** restores a saved intermediate state with the preset parameters and seed 123. It does not imply convergence. Select a preset in the same model to keep the selected start mode. Restart returns to time zero with the current parameters. Use **Restart with a new seed** to try another realization. The polar pair has a deterministic initial condition.
 
-- [Brusselator のスパイラル](http://127.0.0.1:8734/?preset=spiral) は a=1、b=2.6、Dᵤ=1、Dᵥ=0.2、R=52、Δt=0.03。単位球の赤道面内の座標 X,Y を使い、U=a+0.3X、V=b/a+0.3(Y/a−X) から18,000ステップ進める。両極に渦の核を置き、半径方向には位相を巻かない。極から赤道までの V の経度方向の一次フーリエ成分を追うと位相差は約2.73周。緯度格子17番で480ステップの間に約2.24周進んだ。
-- [Gray–Scott Ⅰ](http://127.0.0.1:8734/?preset=chaos) と [Ⅱ](http://127.0.0.1:8734/?preset=chaos2) は F=0.022、0.026、共通で k=0.051。計算済みの表示はどちらも3,000ステップから開始。各リンクは球の自動回転をオフにして開く。
-- `node chaos-check.cjs .022 .051` などで初期条件から200ステップごとに V=0.19 を上下に横切った面積率の小さい方を百分率で表示。`node dynamics.cjs` は保存状態から渦の位相と、V に 10⁻⁷ Y を加えた場合の面積加重 RMS 差を確認する。短時間の感度試験であり、漸近的なカオスの判定や数値収束の確認はしていない。
+Drag the sphere to rotate it. Auto-rotation resumes at a fixed rate when you release it. Turn it off to hold the view. Arrow keys make small adjustments when the sphere has focus. Scroll to zoom. Save PNG exports the sphere.
 
-- `node core-distance.cjs` は同じ Brusselator で X を X−0.5 にずらした比較。定常点を通る2つの位置の中心角は初期約120°、18,000ステップ後約119.82°。有限時間の比較で、一般の初期値に対する極限は未確認。
+**Surface relief** (GPU) displaces the visible mesh by up to 3%, 6% or 10% of its radius. The selected field drives the height. In phase view, height follows the real part so the phase wrap stays continuous. The solver still uses a sphere of fixed radius. Try [raised stripes](http://127.0.0.1:8734/?preset=bands&start=ready&relief=6).
 
-## CGL
+At 1× the target is 60 simulation steps per second. Max adjusts the number of steps per animation frame to device speed. The counter reports steps, not frames. Model time is the step count multiplied by Δt.
 
-∂ₜA = (1+iω)A + D(1+i c₁)ΔₛA − (1+i c₃)|A|²A。実部と虚部の初期値は独立な一様乱数で範囲は ±0.1。各プリセットとも初期シードは123。「乱数を変えて再計算」で新しい初期値を試せる。初期設定の ω は 2c₃。ω の項は各ステップで一様に位相を ωΔt 進める。ω=0 でこの効果を除ける。
+## Models and presets
 
-位相の色が一周する場所が渦の候補。振幅に切り替えると中心が暗く見える。`node cgl-check.cjs` は1,200ステップ後に各緯度経度セルを周回する位相差で渦の個数を推定する。極冠は含まない。
+| Model | What to observe | Local examples |
+| --- | --- | --- |
+| Gray–Scott | V grows by consuming U. Vary the feed and removal rates to see spots split, rods grow and branches form. | [Growing rods](http://127.0.0.1:8734/?preset=rods), [irregular patterns](http://127.0.0.1:8734/?preset=chaos) |
+| Brusselator | Compare stationary Turing patterns with rotating waves. Use the same oscillatory parameters with two different initial conditions. | [Stripes](http://127.0.0.1:8734/?preset=stripes&start=ready), [random spirals](http://127.0.0.1:8734/?preset=random-spirals), [polar pair](http://127.0.0.1:8734/?preset=spiral&start=ready) |
+| Schnakenberg | The autocatalytic reaction 2U + V → 3U competes with feed and loss. See [Schnakenberg (1979)](https://doi.org/10.1016/0022-5193(79)90042-0). | [Spots](http://127.0.0.1:8734/?preset=schnakenberg), [fine spots](http://127.0.0.1:8734/?preset=fine-spots), [stripes](http://127.0.0.1:8734/?preset=bands), [waves](http://127.0.0.1:8734/?preset=waves) |
+| Complex Ginzburg–Landau | Random real and imaginary fields develop vortices. Compare the phase winding with the amplitude minima. | [Multiple spirals](http://127.0.0.1:8734/?preset=cgl), [dense vortices](http://127.0.0.1:8734/?preset=cgl-dense) |
 
-## 配信
+Preset links turn off auto-rotation. Append `&start=ready` to load the snapshot. Colors use fixed ranges per preset and field. Values outside the scale are clipped for display. Lighting and surface relief affect only the rendering.
 
-GitHub と Vercel の Git 連携を使う。依存パッケージなし。ビルドは `node test.cjs && node build.cjs`。dist にブラウザ用の9ファイルだけを書き出す。クエリに `?preset=cgl` または `?preset=cgl-dense` を指定すると視点固定で CGL を開始。`&start=ready` で計算済みの状態から開始できる。
+### Watching stripes develop
+
+For the Schnakenberg stripes, a = 0.01, b = 0.99, Dᵤ = 1, Dᵥ = 6.4 and R = 26. Some spots persist in early frames. With seed 123, the [10,000-step snapshot](http://127.0.0.1:8734/?preset=bands&start=ready) shows long curved bands at t = 600. Other seeds and observation times may show a mixture of spots and bands.
+
+### Comparing spiral initial conditions
+
+Both Brusselator spiral presets use a = 1, b = 2.6, Dᵤ = 1, Dᵥ = 0.2, R = 52 and Δt = 0.03.
+
+- The polar pair starts with U = a + 0.3X and V = b/a + 0.3(Y/a − X), where X and Y are unit-sphere coordinates. The initial phase winds around the axis without a radial twist. The arms form as the fields evolve.
+- The random preset adds independent uniform noise in [−0.2, 0.2] to the steady state (a, b/a). In the degree-84 CPU run with seed 123, the estimated core count fell from 148 at step 500 to 32 at step 6,000. It was still 32 at step 18,000. This observation does not establish the long-time limit.
+- The counter estimates winding around the steady state on grid cells and polar caps. Noise, unresolved cores, and changes to a or b can make the estimate unreliable. A polar cap can contain multiple cores with cancelling charges.
+
+### Other numerical observations
+
+Gray–Scott presets I and II use F = 0.022 and 0.026 with k = 0.051. The patterns remained active for 12,000 steps in a finite run. Sensitivity to perturbations over this interval does not establish asymptotic chaos.
+
+For CGL the equation is ∂ₜA = (1+iω)A + D(1+i c₁)ΔₛA − (1+i c₃)|A|²A. Each component starts with independent uniform noise in [−0.1, 0.1]. The live counter estimates positive and negative phase windings around A = 0, including the net winding in each polar cap. The default ω is twice the preset c₃. Its contribution rotates the phase by ωΔt per step without changing the amplitude.
+
+## Origins and primary papers
+
+### Gray–Scott
+
+In 1983, P. Gray and S. K. Scott studied how autocatalysis in a stirred reactor at constant temperature could produce several stable concentrations under the same feed conditions. In 1993, J. E. Pearson simulated the reaction with diffusion on a plane and observed patterns including splitting spots.
+
+- Gray & Scott (1983). [Autocatalytic reactions in the isothermal, continuous stirred tank reactor: Isolas and other forms of multistability](https://doi.org/10.1016/0009-2509%2883%2980132-8)
+- Pearson (1993). [Complex Patterns in a Simple System](https://doi.org/10.1126/science.261.5118.189)
+
+### Brusselator
+
+In 1968, I. Prigogine and R. Lefever studied how a uniform chemical system exchanging matter with its surroundings could lose stability and develop order in space or time. One of their reaction schemes later became known as the Brusselator.
+
+- Prigogine & Lefever (1968). [Symmetry Breaking Instabilities in Dissipative Systems. II](https://doi.org/10.1063/1.1668896)
+
+### Schnakenberg
+
+In 1979, J. Schnakenberg asked how few reactions a two-component chemical system needs to sustain oscillations. This simulation adds diffusion to one such reaction scheme to explore patterns on a sphere.
+
+- Schnakenberg (1979). [Simple chemical reaction systems with limit cycle behaviour](https://doi.org/10.1016/0022-5193%2879%2990042-0)
+
+### Complex Ginzburg–Landau
+
+The complex Ginzburg–Landau equation has several roots. In 1971, K. Stewartson and J. T. Stuart studied how wave amplitudes evolve near an instability in flow between parallel plates. In the 1970s, Y. Kuramoto and T. Tsuzuki used complex amplitudes to investigate chemical oscillations and persistent concentration waves.
+
+- Stewartson & Stuart (1971). [A non-linear instability theory for a wave system in plane Poiseuille flow](https://doi.org/10.1017/S0022112071001733)
+- Kuramoto & Tsuzuki (1975). [On the Formation of Dissipative Structures in Reaction-Diffusion Systems](https://doi.org/10.1143/PTP.54.687)
+- Kuramoto & Tsuzuki (1976). [Persistent Propagation of Concentration Waves in Dissipative Media Far from Thermal Equilibrium](https://doi.org/10.1143/PTP.55.356)
+
+## How spherical harmonics work
+
+Open [Methods](http://127.0.0.1:8734/?guide=1) and move the diffusion slider to compare real harmonics of degrees 2, 6 and 16. Each pattern keeps its shape under diffusion alone. Its amplitude falls by a factor of exp(−ℓ(ℓ+1)τ), where τ = Dt/R². Fine patterns fade faster. The degree-zero mode, which represents the average, stays constant. Reactions can regenerate fine structure and transfer amplitude between modes.
+
+## Solver and checks
+
+Choose a maximum degree of 84, 128 (default) or 168 in the sidebar or via `?degree=168`. The two higher settings use a 256 × 512 grid with 16,641 or 28,561 real modes per field. Higher degrees cost more per step. Switching during a run preserves time and transfers shared harmonic coefficients. Lowering the degree discards finer modes. Snapshots were computed at degree 84. Select Time 0 for a full run at the chosen resolution. Random initial fields depend on grid size.
+
+The default grid has 256 Gauss–Legendre latitudes and 512 equidistant longitudes. The spherical harmonic expansion keeps degrees 0 through 128, giving 16,641 real modes per field. A wave of order 128 has 128 periods around the equator (about 2.8° per cycle). This spectral limit does not guarantee accurate dynamics at that scale. Zoom affects rendering only. Each step advances the local reaction with explicit Euler and applies the exact diffusion multiplier exp(−Dℓ(ℓ+1)Δt/R²) to each degree ℓ. For CGL the coefficient is complex. This first-order splitting, spectral truncation and aliasing of cubic terms can introduce errors including small negative concentrations. Quantitative research requires resolution and time-step convergence tests.
+
+When WebGL 2 and EXT_color_buffer_float are available, startup compares two single-precision GPU steps with double-precision CPU results across the four models at degree 84 or with a dispersive CGL case at higher degrees. A maximum absolute difference of 1e−4 or more triggers the CPU fallback. This is a short consistency check only.
+
+The GPU uses a two-stage Fourier transform in longitude and a Legendre transform in latitude. Max playback adapts the batch size using a one-pixel synchronization read. Full field reads for diagnostics occur about once a second. Open `benchmark.html` locally to measure CGL solver throughput without rendering and compare all four models against the CPU at each degree. Use `benchmark.html?check` for a short rendering and field integrity check at both start modes for every preset and degree. Use `benchmark.html?long` to run each preset from time zero at degree 128 through its snapshot step count.
+
+| Command | Purpose |
+| --- | --- |
+| `node test.cjs` | Test harmonic decay, rotation, snapshots, localization and CGL phase advance. |
+| `node prepare.cjs` | Regenerate all snapshots in preset order with 16-bit storage per field. Supply numeric indices to rebuild selected snapshots. |
+| `node core-distance.cjs` | Start two Brusselator cores 120° apart and track their separation. |
+| `node dynamics.cjs` | Measure phase winding and Gray–Scott perturbation growth. |
+| `node chaos-check.cjs .022 .051` | Estimate area crossing V = 0.19 in both directions every 200 steps. |
+| `node cgl-check.cjs` | Estimate CGL vortex counts after 1,200 steps, including polar caps. |
+
+## Build
+
+Run `node test.cjs && node build.cjs` to copy the browser files into `dist/`. Vercel uses this command and output directory. Local development scripts and benchmarks are excluded from the site.
+
+## 日本語
+
+球面上で4種類のモデルを計算するシミュレーターです。ブラウザの優先言語が日本語なら日本語で表示します。「時刻 0」で初期状態から、「計算済み」で保存した途中の状態から観察できます。Brusselator の「スパイラル（乱数）」と「スパイラル（両極）」は同じパラメータで初期条件だけが異なります。自動回転をオフにすると球を固定して波の動きを観察できます。

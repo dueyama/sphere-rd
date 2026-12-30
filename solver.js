@@ -160,3 +160,33 @@ class Sphere {
   }
 }
 if(typeof module!=='undefined')module.exports=Sphere
+
+// Transfer the shared spherical harmonic coefficients without evolving time.
+Sphere.prototype.transferTo=function(dst){
+ const {w,n,L,P,weights,re,im}=this
+ const limit=Math.min(L,dst.L)
+ for(const field of ['u','v']){
+   re.set(this[field]);im.fill(0);this.fft(false)
+   dst.re.fill(0);dst.im.fill(0)
+   for(let m=0;m<=limit;m++)for(let l=m;l<=limit;l++){
+     const sign=(l-m)%2?-1:1
+     const a=(m*L-m*(m-1)/2+l)*n/2
+     const b=(m*dst.L-m*(m-1)/2+l)*dst.n/2
+     let x=0,y=0
+     for(let j=0;j<n/2;j++){
+       const i=j*w+m,k=(n-1-j)*w+m,g=weights[j]*P[a+j]/w
+       x+=g*(re[i]+sign*re[k]);y+=g*(im[i]+sign*im[k])
+     }
+     for(let j=0;j<dst.n/2;j++){
+       const i=j*dst.w+m,k=(dst.n-1-j)*dst.w+m,g=dst.P[b+j]
+       dst.re[i]+=x*g;dst.im[i]+=y*g
+       dst.re[k]+=sign*x*g;dst.im[k]+=sign*y*g
+     }
+   }
+   for(let o=0;o<dst.re.length;o+=dst.w)for(let m=1;m<=limit;m++){
+     dst.re[o+dst.w-m]=dst.re[o+m];dst.im[o+dst.w-m]=-dst.im[o+m]
+   }
+   dst.fft(true);dst[field].set(dst.re)
+ }
+ dst.count=this.count
+}

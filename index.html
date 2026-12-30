@@ -11,17 +11,23 @@
 </header>
 <main>
 <section id="stage">
-<div class="heading"><div id="status"><i></i><span>計算中</span></div><h1>Gray–Scott</h1><div id="time"></div></div>
+<div class="heading"><div id="status"><i></i><span>計算中</span></div><h1>Gray–Scott</h1><div id="time"></div><div id="cores" hidden></div></div>
 <div id="view"><canvas id="globe" aria-label="球面の濃度分布。ドラッグまたは矢印キーで回転" tabindex="0"></canvas></div>
 <div class="legend"><b id="fieldname"></b><div id="scale"></div><div class="ends"><span id="lo"></span><span id="hi"></span></div></div>
 <div class="viewopts"><button id="spin" data-icon="rotate" aria-pressed="false">自動回転</button><button id="home" data-icon="focus" title="視点を戻す" aria-label="視点を戻す"></button></div>
 <div class="hint">ドラッグで向きを変更　·　自動回転 OFF で視点を固定</div>
-<div class="transport"><button id="restart" data-icon="reset" title="初期条件から再計算" aria-label="初期条件から再計算"></button><button id="play" aria-label="一時停止"></button><button id="step" data-icon="step" title="1ステップ進める" aria-label="1ステップ進める"></button><div class="line"></div><select id="speed" aria-label="計算速度"><option>0.25×</option><option selected>1×</option><option>2×</option><option>4×</option></select></div>
+<div class="transport"><button id="restart" data-icon="reset" title="初期条件から再計算" aria-label="初期条件から再計算"></button><button id="play" aria-label="一時停止"></button><button id="step" data-icon="step" title="1ステップ進める" aria-label="1ステップ進める"></button><div class="line"></div><select id="speed" aria-label="計算速度"><option>0.25×</option><option selected>1×</option><option>2×</option><option>4×</option><option>10×</option><option value="max">最大</option></select></div>
 <div id="error" hidden></div>
 </section>
 <aside>
 <h2>反応モデル</h2>
 <select id="model" aria-label="反応モデル"><option>Gray–Scott</option><option>Brusselator</option><option>Schnakenberg</option><option>CGL</option></select>
+<p id="about"></p>
+<details id="origins"><summary>成り立ちと原論文</summary><p id="historyText"></p><div id="papers"></div></details>
+<label class="row" for="degree">球面調和関数の最大次数<select id="degree" aria-describedby="gridHint"><option>84</option><option selected>128</option><option>168</option></select></label>
+<p id="gridHint"></p>
+<label class="row" for="relief">表面の盛り上がり<select id="relief" aria-describedby="reliefHint"><option value="0">なし</option><option value="3">弱（3%）</option><option value="6">中（6%）</option><option value="10">強（10%）</option></select></label>
+<p id="reliefHint" hidden></p>
 <div id="start" class="row">開始時点<div class="seg"><button id="zero">時刻 0</button><button id="ready">計算済み</button></div></div>
 <button id="random" hidden>乱数を変えて再計算</button>
 <h2>プリセット</h2><div id="choices"></div>
@@ -36,11 +42,32 @@
 <dialog><button id="close" aria-label="閉じる">×</button><h1>計算方法</h1>
 <p>半径 R の球面で、2成分 U、V の反応と拡散を計算します。CGL では A = U + iV とします。</p>
 <pre id="formula"></pre>
-<p>反応項を格子上で陽的オイラー法で進め、球面調和関数に展開します。各次数 ℓ の係数に exp(−D ℓ(ℓ+1) Δt / R²) を掛けて拡散を解き、格子に戻します。CGL ではこの式の D を D(1+i c₁) に置き換えます。</p>
-<p>緯度方向はガウス・ルジャンドル求積の128点、経度方向は等間隔の256点です。最大次数は84です。時間分割と打ち切りに伴う誤差があり、微小な負値が出る場合があります。</p>
+<section id="harmonics">
+<h2>球面調和関数で模様を分ける</h2>
+<p>音をいろいろな周波数の波に分けるように、球面上の濃度分布も、基本の模様を重ね合わせて表せます。この基本の模様が球面調和関数です。次数 ℓ が大きいほど細かく、ここでの m は経度方向に一周したときの波の数です。</p>
+<div id="examples"></div>
+<p>図は実球面調和関数の例です。黄は正、青は負、緑はゼロ付近です。反応を止めて拡散だけを進めると、どの模様が先に薄れるでしょうか。</p>
+<label>拡散だけを進める<output id="tauValue"></output><input id="tau" type="range" min="0" max="25" value="0"></label>
+<p>各図の数字は、最初の振幅に対する残りの割合です。τ は拡散の強さと時間をまとめた無次元量 D t / R² です。この実験は本体の計算に影響しません。</p>
+<h2>なぜ拡散を計算しやすいのか</h2>
+<pre>Δₛ Yℓᵐ = −ℓ(ℓ+1) Yℓᵐ / R²</pre>
+<p>球面上のラプラシアン Δₛ を基本の模様に作用させると、同じ模様の定数倍になります。そこで拡散は、模様ごとの係数に倍率を掛けるだけで計算できます。ℓ = 0 は球全体の平均に対応し、拡散だけでは変わりません。</p>
+<h2>シミュレーションの1ステップ</h2>
+<ol>
+<li>格子点ごとに反応を陽的オイラー法で計算します。</li>
+<li>経度方向のフーリエ変換と緯度方向のルジャンドル陪関数への射影で、各模様の係数を求めます。</li>
+<li>係数に exp(−D ℓ(ℓ+1) Δt / R²) を掛けます。CGL では D を D(1+i c₁) に置き換え、さらに exp(iωΔt) で位相を回します。</li>
+<li>逆変換で球面の格子に戻し、次の反応を計算します。</li>
+</ol>
+<p>最大次数は、計算に残す最も細かい模様を決めます。上限を上げると細部を表現できますが、実際に育つ模様の大きさは反応や拡散、球の半径にも依存します。</p>
+</section>
+<h2>現在の計算設定</h2>
+<p id="grid"></p>
+<p>時間分割と打ち切りに伴う誤差があり、微小な負値が出る場合があります。</p>
+<p id="resolution"></p>
 <p id="data"></p>
-<p>Gray–Scott と CGL は「開始時点」を選べます。再生ボタン左の矢印で、現在の設定のまま時刻 0 から再計算できます。1× は毎秒60ステップを目標とし、端末の処理速度によって変わります。</p>
+<p>全モデルで「時刻 0」または「計算済み」を選べます。「計算済み」は標準パラメータの保存時点に戻ります。再生ボタン左の矢印で、現在の設定のまま時刻 0 から再計算できます。1× は毎秒60ステップを目標とし、端末の処理速度によって変わります。</p>
 <p>色は選択中の成分の値を表します。凡例の範囲外は端の色で表示し、球の立体感を出すため陰影を加えています。</p>
 </dialog>
-<script src="solver.js"></script><script src="presets.js"></script><script src="states.js"></script><script src="rotation.js"></script><script src="render.js"></script><script src="gpu.js"></script><script src="app.js"></script>
+<script src="language.js"></script><script src="origins.js"></script><script src="wave-count.js"></script><script src="solver.js"></script><script src="presets.js"></script><script src="states.js"></script><script src="rotation.js"></script><script src="render.js"></script><script src="gpu.js"></script><script src="app.js"></script>
 </html>
